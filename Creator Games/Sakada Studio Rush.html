@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sakada Studio Rush</title>
+  <!-- Load Google Font for bold, friendly arcade typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #1a1625;
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+      color: #fff;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at center, #2d2640 0%, #161221 100%);
+    }
+
+    #canvas-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    /* Chunky arcade buttons */
+    .arcade-btn {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), 0 8px 18px rgba(0, 0, 0, 0.25);
+    }
+    .arcade-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+    .arcade-btn:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+    .arcade-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    /* Floating glass HUD cards */
+    .hud-pill {
+      background: rgba(25, 20, 40, 0.85);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Upgrade drawer animations */
+    .drawer-card {
+      background: rgba(34, 28, 53, 0.96);
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Subtle pulse for affordable upgrades */
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7), 0 4px 0 rgba(0,0,0,0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0), 0 4px 0 rgba(0,0,0,0.35); }
+    }
+    .afford-glow {
+      animation: pulse-glow 1.5s infinite;
+    }
+
+    /* Scrollbar hidden for compact bottom bar on mobile */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- TOP HUD -->
+    <header class="z-20 w-full px-2 sm:px-4 pt-2 pb-1 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <!-- Left: Cash & Followers -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <div class="hud-pill rounded-2xl px-3 py-1.5 flex items-center gap-1.5 border-emerald-400/50">
+          <span class="text-lg sm:text-xl">💵</span>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-emerald-300 leading-none font-bold">Cash</div>
+            <div id="hud-cash" class="text-base sm:text-xl font-bold text-white leading-tight">$0</div>
+          </div>
+        </div>
+
+        <div class="hud-pill rounded-2xl px-3 py-1.5 flex items-center gap-2 border-cyan-400/50">
+          <span class="text-lg sm:text-xl">🚀</span>
+          <div class="min-w-[76px] sm:min-w-[100px]">
+            <div class="flex justify-between text-[10px] uppercase tracking-wider text-cyan-300 leading-none font-bold">
+              <span>Followers</span>
+              <span id="hud-followers-text">0</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-1 border border-slate-600/60">
+              <div id="hud-followers-bar" class="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400 transition-all duration-300" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Combo & Shift Timer -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <div id="hud-combo-wrap" class="hud-pill rounded-2xl px-3 py-1.5 flex items-center gap-1.5 border-amber-400/60 transition-transform duration-150 scale-95 opacity-60">
+          <span class="text-lg">🔥</span>
+          <span id="hud-combo" class="text-sm sm:text-lg font-bold text-amber-300">x1</span>
+        </div>
+
+        <div class="hud-pill rounded-2xl px-3 py-1.5 flex items-center gap-1.5 border-violet-400/50">
+          <span class="text-base sm:text-lg">⏱️</span>
+          <span id="hud-timer" class="text-sm sm:text-lg font-bold text-white tabular-nums">02:00</span>
+        </div>
+      </div>
+
+      <!-- Right: Reputation Hearts & Audio Toggle -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <div class="hud-pill rounded-2xl px-2.5 py-1.5 flex items-center gap-1 border-rose-400/50" id="hud-hearts">
+          <span class="text-base sm:text-lg">❤️</span>
+          <span class="text-base sm:text-lg">❤️</span>
+          <span class="text-base sm:text-lg">❤️</span>
+        </div>
+
+        <button id="btn-mute" title="Toggle Sound" class="hud-pill rounded-2xl w-10 h-10 flex items-center justify-center text-lg hover:bg-white/10 active:scale-95 transition">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN CANVAS AREA -->
+    <div id="canvas-container">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- START OVERLAY -->
+      <div id="start-screen" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-[#161221]/80 backdrop-blur-sm">
+        <div class="drawer-card rounded-3xl max-w-md w-full p-6 text-center border-2 border-fuchsia-400/40 relative overflow-hidden">
+          <div class="inline-block px-3 py-1 rounded-full bg-fuchsia-500/20 text-fuchsia-300 text-xs font-bold uppercase tracking-widest mb-2 border border-fuchsia-400/30">
+            Solo Creator Arcade
+          </div>
+          <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-300 drop-shadow mb-2">
+            Sakada Studio Rush
+          </h1>
+          <p class="text-slate-300 text-sm sm:text-base mb-5">
+            Film, Edit, Boost &amp; Deliver before brand patience runs out! Upgrade your gear and hire an AI Editor to hit <span class="text-cyan-300 font-bold">100K Followers</span>.
+          </p>
+
+          <!-- Visual Quick Guide -->
+          <div class="grid grid-cols-3 gap-2 mb-6 text-xs">
+            <div class="bg-slate-900/70 rounded-2xl p-2.5 border border-white/10">
+              <div class="text-2xl mb-1">🎥</div>
+              <div class="font-bold text-amber-300">1. Film</div>
+              <div class="text-slate-400 text-[11px]">Camera</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-2xl p-2.5 border border-white/10">
+              <div class="text-2xl mb-1">💻</div>
+              <div class="font-bold text-cyan-300">2. Edit</div>
+              <div class="text-slate-400 text-[11px]">MacBook</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-2xl p-2.5 border border-white/10">
+              <div class="text-2xl mb-1">📈</div>
+              <div class="font-bold text-fuchsia-300">3. Boost</div>
+              <div class="text-slate-400 text-[11px]">Ads Console</div>
+            </div>
+          </div>
+
+          <div class="text-xs text-slate-400 mb-5">
+            Move with <span class="text-white font-bold">WASD / Arrows</span> or simply <span class="text-white font-bold">Tap / Click</span> stations!
+          </div>
+
+          <div id="start-highscore" class="text-xs font-bold text-emerald-300 mb-4 hidden">
+            Best Run: $0 • 0 Followers
+          </div>
+
+          <button id="btn-play" class="arcade-btn w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-slate-950 font-black text-2xl tracking-wide uppercase">
+            PLAY ▶
+          </button>
+        </div>
+      </div>
+
+      <!-- GAME OVER / SHIFT COMPLETE OVERLAY -->
+      <div id="gameover-screen" class="absolute inset-0 z-30 hidden flex items-center justify-center p-4 bg-[#161221]/85 backdrop-blur-sm">
+        <div class="drawer-card rounded-3xl max-w-sm w-full p-6 text-center border-2 border-amber-400/40">
+          <div id="go-badge" class="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-widest mb-2">
+            Shift Complete!
+          </div>
+          <h2 id="go-title" class="text-3xl font-bold text-white mb-4">Studio Wrap!</h2>
+
+          <div class="grid grid-cols-2 gap-3 mb-5">
+            <div class="bg-slate-900/80 rounded-2xl p-3 border border-emerald-400/30">
+              <div class="text-xs text-emerald-300 font-bold uppercase">Cash Earned</div>
+              <div id="go-cash" class="text-2xl font-bold text-white">$0</div>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-3 border border-cyan-400/30">
+              <div class="text-xs text-cyan-300 font-bold uppercase">Followers</div>
+              <div id="go-followers" class="text-2xl font-bold text-white">0</div>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-3 border border-amber-400/30">
+              <div class="text-xs text-amber-300 font-bold uppercase">Delivered</div>
+              <div id="go-delivered" class="text-2xl font-bold text-white">0</div>
+            </div>
+            <div class="bg-slate-900/80 rounded-2xl p-3 border border-fuchsia-400/30">
+              <div class="text-xs text-fuchsia-300 font-bold uppercase">Best Cash</div>
+              <div id="go-best" class="text-2xl font-bold text-white">$0</div>
+            </div>
+          </div>
+
+          <button id="btn-restart" class="arcade-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 font-black text-xl tracking-wide uppercase">
+            PLAY AGAIN ↻
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM QUICK-UPGRADE BAR (Always accessible during play) -->
+    <footer id="upgrade-bar" class="z-20 w-full px-2 sm:px-4 pb-2 pt-1.5 bg-[#191428]/90 border-t border-white/10 backdrop-blur-md">
+      <div class="max-w-5xl mx-auto flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <button data-upgrade="camera" class="upgrade-btn arcade-btn flex-shrink-0 flex-1 min-w-[118px] bg-amber-500/90 text-slate-950 rounded-2xl px-2.5 py-2 text-left border-2 border-amber-200/60">
+          <div class="flex items-center justify-between">
+            <span class="text-base">🎥</span>
+            <span class="text-[11px] font-black bg-black/20 px-1.5 py-0.5 rounded-lg" id="upg-camera-lvl">Lv.1</span>
+          </div>
+          <div class="text-xs font-black leading-tight truncate mt-0.5" id="upg-camera-name">Osmo Pocket</div>
+          <div class="text-[11px] font-bold text-slate-900" id="upg-camera-cost">$120</div>
+        </button>
+
+        <button data-upgrade="macbook" class="upgrade-btn arcade-btn flex-shrink-0 flex-1 min-w-[118px] bg-cyan-400/90 text-slate-950 rounded-2xl px-2.5 py-2 text-left border-2 border-cyan-100/60">
+          <div class="flex items-center justify-between">
+            <span class="text-base">💻</span>
+            <span class="text-[11px] font-black bg-black/20 px-1.5 py-0.5 rounded-lg" id="upg-macbook-lvl">Lv.1</span>
+          </div>
+          <div class="text-xs font-black leading-tight truncate mt-0.5" id="upg-macbook-name">MacBook M1</div>
+          <div class="text-[11px] font-bold text-slate-900" id="upg-macbook-cost">$150</div>
+        </button>
+
+        <button data-upgrade="ads" class="upgrade-btn arcade-btn flex-shrink-0 flex-1 min-w-[118px] bg-fuchsia-400/90 text-slate-950 rounded-2xl px-2.5 py-2 text-left border-2 border-fuchsia-100/60">
+          <div class="flex items-center justify-between">
+            <span class="text-base">📈</span>
+            <span class="text-[11px] font-black bg-black/20 px-1.5 py-0.5 rounded-lg" id="upg-ads-lvl">Lv.1</span>
+          </div>
+          <div class="text-xs font-black leading-tight truncate mt-0.5" id="upg-ads-name">Manual Ads</div>
+          <div class="text-[11px] font-bold text-slate-900" id="upg-ads-cost">$200</div>
+        </button>
+
+        <button data-upgrade="editor" class="upgrade-btn arcade-btn flex-shrink-0 flex-1 min-w-[118px] bg-emerald-400/90 text-slate-950 rounded-2xl px-2.5 py-2 text-left border-2 border-emerald-100/60">
+          <div class="flex items-center justify-between">
+            <span class="text-base">🤖</span>
+            <span class="text-[11px] font-black bg-black/20 px-1.5 py-0.5 rounded-lg" id="upg-editor-lvl">0/1</span>
+          </div>
+          <div class="text-xs font-black leading-tight truncate mt-0.5" id="upg-editor-name">Hire Editor</div>
+          <div class="text-[11px] font-bold text-slate-900" id="upg-editor-cost">$350</div>
+        </button>
+
+        <button data-upgrade="speed" class="upgrade-btn arcade-btn flex-shrink-0 flex-1 min-w-[118px] bg-violet-400/90 text-slate-950 rounded-2xl px-2.5 py-2 text-left border-2 border-violet-100/60">
+          <div class="flex items-center justify-between">
+            <span class="text-base">👟</span>
+            <span class="text-[11px] font-black bg-black/20 px-1.5 py-0.5 rounded-lg" id="upg-speed-lvl">Lv.1</span>
+          </div>
+          <div class="text-xs font-black leading-tight truncate mt-0.5" id="upg-speed-name">Sneakers</div>
+          <div class="text-[11px] font-bold text-slate-900" id="upg-speed-cost">$100</div>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. AUDIO ENGINE (Web Audio API - Zero External Assets)
+      // ============================================================
+      const AudioFX = {
+        ctx: null,
+        muted: false,
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        },
+        playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.15, slideTo = null) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        },
+        pop() { this.playTone(520, 'triangle', 0.08, 0.16, 780); },
+        processTick() { this.playTone(340, 'sine', 0.05, 0.06, 420); },
+        done() {
+          this.playTone(587.33, 'triangle', 0.1, 0.16, 880);
+          setTimeout(() => this.playTone(880, 'triangle', 0.12, 0.14), 65);
+        },
+        cash(combo = 1) {
+          const base = 523.25 + Math.min(combo, 6) * 45;
+          this.playTone(base, 'sine', 0.1, 0.18);
+          setTimeout(() => this.playTone(base * 1.25, 'sine', 0.12, 0.18), 60);
+          setTimeout(() => this.playTone(base * 1.5, 'triangle', 0.2, 0.2), 120);
+        },
+        upgrade() {
+          [440, 554.37, 659.25, 880].forEach((f, i) => {
+            setTimeout(() => this.playTone(f, 'triangle', 0.14, 0.16), i * 55);
+          });
+        },
+        angry() {
+          this.playTone(220, 'sawtooth', 0.22, 0.14, 110);
+          setTimeout(() => this.playTone(165, 'sawtooth', 0.28, 0.14, 90), 120);
+        }
+      };
+
+      // ============================================================
+      // 2. GAME CONFIG & DATA
+      // ============================================================
+      const FOLLOWER_GOAL = 100000;
+      const SHIFT_DURATION = 120; // 2 minutes per rush shift
+
+      const ORDER_TYPES = [
+        {
+          id: 'short',
+          label: 'Short Video',
+          shortLabel: 'Short',
+          icon: '🎬',
+          steps: ['film'],
+          baseCash: 100,
+          baseFollowers: 2200,
+          patience: 24,
+          color: '#fbbf24' // amber
+        },
+        {
+          id: 'sponsored',
+          label: 'Sponsored Post',
+          shortLabel: 'Sponsor',
+          icon: '🤝',
+          steps: ['film', 'edit'],
+          baseCash: 190,
+          baseFollowers: 4800,
+          patience: 32,
+          color: '#22d3ee' // cyan
+        },
+        {
+          id: 'review',
+          label: 'Full Review + Boost',
+          shortLabel: 'Review+',
+          icon: '🚀',
+          steps: ['film', 'edit', 'boost'],
+          baseCash: 320,
+          baseFollowers: 9500,
+          patience: 42,
+          color: '#e879f9' // fuchsia
+        }
+      ];
+
+      const UPGRADES_CONFIG = {
+        camera: {
+          levels: [
+            { name: 'Osmo Pocket', cost: 0, speed: 2.2 },
+            { name: 'Osmo Pro Rig', cost: 120, speed: 1.5 },
+            { name: 'Sony FX3', cost: 260, speed: 1.0 },
+            { name: 'Cinema Rig', cost: 480, speed: 0.6 }
+          ]
+        },
+        macbook: {
+          levels: [
+            { name: 'MacBook M1', cost: 0, speed: 2.6 },
+            { name: 'MacBook M2 Pro', cost: 150, speed: 1.7 },
+            { name: 'Mac Studio M3', cost: 320, speed: 1.1 },
+            { name: 'M4 Ultra Desk', cost: 560, speed: 0.65 }
+          ]
+        },
+        ads: {
+          levels: [
+            { name: 'Manual Ads', cost: 0, speed: 2.8, bonusMult: 1.0 },
+            { name: 'Boost Presets', cost: 200, speed: 1.8, bonusMult: 1.25 },
+            { name: 'Lookalike AI', cost: 400, speed: 1.15, bonusMult: 1.5 },
+            { name: 'AI Auto-Boost', cost: 650, speed: 0.65, bonusMult: 1.85 }
+          ]
+        },
+        editor: {
+          levels: [
+            { name: 'Hire Editor', cost: 0 },
+            { name: 'AI Bot Active', cost: 350 }
+          ]
+        },
+        speed: {
+          levels: [
+            { name: 'Sneakers', cost: 0, moveSpeed: 265 },
+            { name: 'Pro Runners', cost: 100, moveSpeed: 325 },
+            { name: 'Studio Skates', cost: 240, moveSpeed: 390 },
+            { name: 'Turbo Boost', cost: 420, moveSpeed: 465 }
+          ]
+        }
+      };
+
+      // ============================================================
+      // 3. CANVAS & RESPONSIVE WORLD SETUP
+      // ============================================================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const container = document.getElementById('canvas-container');
+
+      // Logical virtual coordinate space (scales cleanly to any screen)
+      const WORLD_W = 1000;
+      const WORLD_H = 600;
+      let scale = 1;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = container.getBoundingClientRect();
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const scaleX = rect.width / WORLD_W;
+        const scaleY = rect.height / WORLD_H;
+        scale = Math.min(scaleX, scaleY) * 0.98;
+        offsetX = (rect.width - WORLD_W * scale) / 2;
+        offsetY = (rect.height - WORLD_H * scale) / 2;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function screenToWorld(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const x = (clientX - rect.left - offsetX) / scale;
+        const y = (clientY - rect.top - offsetY) / scale;
+        return { x, y };
+      }
+
+      // ============================================================
+      // 4. GAME STATE
+      // ============================================================
+      const state = {
+        running: false,
+        gameOver: false,
+        cash: 0,
+        followers: 0,
+        hearts: 3,
+        combo: 0,
+        comboTimer: 0,
+        delivered: 0,
+        timeLeft: SHIFT_DURATION,
+        spawnTimer: 1.5,
+        totalTime: 0,
+        upgrades: {
+          camera: 0,
+          macbook: 0,
+          ads: 0,
+          editor: 0,
+          speed: 0
+        },
+        highScore: { cash: 0, followers: 0 }
+      };
+
+      // Load saved high score safely
+      try {
+        const saved = localStorage.getItem('sakada_studio_rush_best');
+        if (saved) state.highScore = JSON.parse(saved);
+      } catch (e) {}
+
+      // Studio Stations layout
+      const STATIONS = [
+        {
+          id: 'inbox',
+          name: 'Client Inbox',
+          icon: '📥',
+          x: 155,
+          y: 295,
+          w: 150,
+          h: 280,
+          color: '#34d399',
+          accent: '#065f46',
+          type: 'inbox'
+        },
+        {
+          id: 'camera',
+          name: 'Camera Station',
+          icon: '🎥',
+          x: 500,
+          y: 135,
+          w: 170,
+          h: 110,
+          color: '#fbbf24',
+          accent: '#92400e',
+          type: 'process',
+          step: 'film'
+        },
+        {
+          id: 'macbook',
+          name: 'MacBook Desk',
+          icon: '💻',
+          x: 820,
+          y: 295,
+          w: 155,
+          h: 120,
+          color: '#22d3ee',
+          accent: '#155e75',
+          type: 'process',
+          step: 'edit'
+        },
+        {
+          id: 'ads',
+          name: 'Ads Console',
+          icon: '📈',
+          x: 500,
+          y: 475,
+          w: 185,
+          h: 110,
+          color: '#e879f9',
+          accent: '#701a75',
+          type: 'process',
+          step: 'boost'
+        }
+      ];
+
+      // Floor quick-upgrade pad (decorative & interactive!)
+      const UPGRADE_PAD = { x: 820, y: 485, r: 42 };
+
+      // Player Avatar
+      const player = {
+        x: 420,
+        y: 300,
+        r: 26,
+        targetX: null,
+        targetY: null,
+        facing: 1,
+        bobPhase: 0,
+        carrying: null, // { orderId, typeId, steps, progressStep, readyToDeliver }
+        activeStationId: null,
+        processProgress: 0
+      };
+
+      // AI Editor Bot (unlocked via upgrade)
+      const aiBot = {
+        active: false,
+        x: 680,
+        y: 260,
+        r: 22,
+        carrying: null,
+        targetStationId: null,
+        processProgress: 0,
+        bobPhase: 0
+      };
+
+      // Entities arrays
+      let clients = []; // Up to 3 waiting clients in inbox slots
+      let particles = [];
+      let floaters = [];
+      let nextClientId = 1;
+      const keys = {};
+
+      // Inbox slot positions
+      const CLIENT_SLOTS = [
+        { x: 155, y: 205 },
+        { x: 155, y: 295 },
+        { x: 155, y: 385 }
+      ];
+
+      // ============================================================
+      // 5. INPUT HANDLING (Keyboard + Tap/Click Auto-Walk)
+      // ============================================================
+      window.addEventListener('keydown', (e) => {
+        keys[e.key.toLowerCase()] = true;
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) {
+          e.preventDefault();
+        }
+        // Typing a move key cancels tap target
+        if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(e.key.toLowerCase())) {
+          player.targetX = null;
+          player.targetY = null;
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        keys[e.key.toLowerCase()] = false;
+      });
+
+      function handlePointer(clientX, clientY) {
+        if (!state.running || state.gameOver) return;
+        AudioFX.init();
+        const pos = screenToWorld(clientX, clientY);
+        const clampedX = Math.max(60, Math.min(WORLD_W - 60, pos.x));
+        const clampedY = Math.max(60, Math.min(WORLD_H - 60, pos.y));
+
+        // Snap slightly toward nearest station for snappy arcade feel
+        let snapped = false;
+        for (const st of STATIONS) {
+          if (Math.abs(clampedX - st.x) < st.w / 2 + 28 && Math.abs(clampedY - st.y) < st.h / 2 + 28) {
+            player.targetX = st.id === 'inbox' ? st.x + st.w / 2 + 34 : st.x;
+            player.targetY = st.id === 'inbox' ? Math.max(200, Math.min(390, clampedY)) : st.y + (st.id === 'camera' ? st.h / 2 + 24 : st.id === 'ads' ? -st.h / 2 - 24 : 0);
+            if (st.id === 'macbook') player.targetX = st.x - st.w / 2 - 28;
+            snapped = true;
+            break;
+          }
+        }
+        if (!snapped) {
+          player.targetX = clampedX;
+          player.targetY = clampedY;
+        }
+
+        // Small tap ripple particle
+        spawnParticles(clampedX, clampedY, '#38bdf8', 5, 65);
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        handlePointer(e.clientX, e.clientY);
+      });
+
+      // ============================================================
+      // 6. HELPERS: PARTICLES, FLOATERS, UPGRADES
+      // ============================================================
+      function spawnParticles(x, y, color, count = 12, speed = 130) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const v = speed * (0.4 + Math.random() * 0.8);
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * v,
+            vy: Math.sin(angle) * v,
+            r: 3 + Math.random() * 5,
+            color,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8
+          });
+        }
+      }
+
+      function spawnConfetti(x, y) {
+        const colors = ['#fbbf24', '#34d399', '#22d3ee', '#e879f9', '#fb7185', '#ffffff'];
+        for (let i = 0; i < 24; i++) {
+          const angle = -Math.PI * 0.8 + Math.random() * Math.PI * 0.6;
+          const v = 140 + Math.random() * 190;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * v + (Math.random() - 0.5) * 140,
+            vy: Math.sin(angle) * v,
+            r: 4 + Math.random() * 4,
+            color: colors[i % colors.length],
+            life: 0.8 + Math.random() * 0.5,
+            maxLife: 1.3,
+            gravity: 340
+          });
+        }
+      }
+
+      function spawnFloater(x, y, text, color = '#fff', size = 22) {
+        floaters.push({ x, y, text, color, size, life: 1.1, maxLife: 1.1 });
+      }
+
+      function formatFollowers(n) {
+        if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+        return String(Math.floor(n));
+      }
+
+      function getStationProcessTime(step) {
+        if (step === 'film') return UPGRADES_CONFIG.camera.levels[state.upgrades.camera].speed;
+        if (step === 'edit') return UPGRADES_CONFIG.macbook.levels[state.upgrades.macbook].speed;
+        if (step === 'boost') return UPGRADES_CONFIG.ads.levels[state.upgrades.ads].speed;
+        return 2;
+      }
+
+      function updateHUD() {
+        document.getElementById('hud-cash').textContent = `$${state.cash}`;
+        document.getElementById('hud-followers-text').textContent = `${formatFollowers(state.followers)} / 100K`;
+        const pct = Math.min(100, (state.followers / FOLLOWER_GOAL) * 100);
+        document.getElementById('hud-followers-bar').style.width = `${pct}%`;
+
+        const mins = Math.floor(Math.max(0, state.timeLeft) / 60);
+        const secs = Math.floor(Math.max(0, state.timeLeft) % 60);
+        document.getElementById('hud-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+        const comboWrap = document.getElementById('hud-combo-wrap');
+        const comboEl = document.getElementById('hud-combo');
+        if (state.combo > 1) {
+          comboEl.textContent = `x${state.combo}`;
+          comboWrap.classList.remove('opacity-60', 'scale-95');
+          comboWrap.classList.add('opacity-100', 'scale-105');
+        } else {
+          comboEl.textContent = `x1`;
+          comboWrap.classList.add('opacity-60', 'scale-95');
+          comboWrap.classList.remove('opacity-100', 'scale-105');
+        }
+
+        const heartsEl = document.getElementById('hud-hearts');
+        let hHtml = '';
+        for (let i = 0; i < 3; i++) {
+          hHtml += `<span class="text-base sm:text-lg ${i < state.hearts ? '' : 'opacity-25 grayscale'}">❤️</span>`;
+        }
+        heartsEl.innerHTML = hHtml;
+
+        // Upgrade buttons
+        const keysUpg = ['camera', 'macbook', 'ads', 'editor', 'speed'];
+        keysUpg.forEach((k) => {
+          const cfg = UPGRADES_CONFIG[k].levels;
+          const lvl = state.upgrades[k];
+          const btn = document.querySelector(`[data-upgrade="${k}"]`);
+          const lvlEl = document.getElementById(`upg-${k}-lvl`);
+          const nameEl = document.getElementById(`upg-${k}-name`);
+          const costEl = document.getElementById(`upg-${k}-cost`);
+
+          if (k === 'editor') {
+            lvlEl.textContent = `${lvl}/1`;
+          } else {
+            lvlEl.textContent = `Lv.${lvl + 1}`;
+          }
+          nameEl.textContent = cfg[lvl].name;
+
+          if (lvl >= cfg.length - 1) {
+            costEl.textContent = 'MAX';
+            btn.disabled = true;
+            btn.classList.remove('afford-glow');
+          } else {
+            const nextCost = cfg[lvl + 1].cost;
+            costEl.textContent = `$${nextCost}`;
+            const canAfford = state.cash >= nextCost && state.running;
+            btn.disabled = !canAfford;
+            if (canAfford) btn.classList.add('afford-glow');
+            else btn.classList.remove('afford-glow');
+          }
+        });
+      }
+
+      function buyUpgrade(key) {
+        if (!state.running || state.gameOver) return;
+        const cfg = UPGRADES_CONFIG[key].levels;
+        const lvl = state.upgrades[key];
+        if (lvl >= cfg.length - 1) return;
+        const cost = cfg[lvl + 1].cost;
+        if (state.cash < cost) return;
+
+        AudioFX.init();
+        state.cash -= cost;
+        state.upgrades[key] = lvl + 1;
+        AudioFX.upgrade();
+
+        if (key === 'editor') {
+          aiBot.active = true;
+          aiBot.x = 680;
+          aiBot.y = 260;
+          spawnConfetti(aiBot.x, aiBot.y);
+          spawnFloater(aiBot.x, aiBot.y - 36, 'AI Editor Hired! 🤖', '#34d399', 24);
+        } else {
+          spawnConfetti(player.x, player.y);
+          spawnFloater(player.x, player.y - 38, `UPGRADED: ${cfg[lvl + 1].name}!`, '#fbbf24', 22);
+        }
+        updateHUD();
+      }
+
+      document.querySelectorAll('.upgrade-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          buyUpgrade(btn.dataset.upgrade);
+        });
+      });
+
+      document.getElementById('btn-mute').addEventListener('click', () => {
+        AudioFX.muted = !AudioFX.muted;
+        document.getElementById('btn-mute').textContent = AudioFX.muted ? '🔇' : '🔊';
+      });
+
+      // ============================================================
+      // 7. CLIENT SPAWNING & ORDER LOGIC
+      // ============================================================
+      function spawnClient() {
+        if (clients.length >= CLIENT_SLOTS.length) return;
+        const usedSlots = new Set(clients.map((c) => c.slotIndex));
+        let slotIndex = 0;
+        while (usedSlots.has(slotIndex) && slotIndex < CLIENT_SLOTS.length) slotIndex++;
+
+        // Weighted order selection as time progresses
+        let pool = [ORDER_TYPES[0], ORDER_TYPES[0], ORDER_TYPES[1]];
+        if (state.timeLeft < 100) pool.push(ORDER_TYPES[1], ORDER_TYPES[2]);
+        if (state.timeLeft < 70) pool.push(ORDER_TYPES[2]);
+        const template = pool[Math.floor(Math.random() * pool.length)];
+
+        const emojis = ['🧑‍💼', '👩‍💼', '🧑‍🎨', '👨‍💻', '👩‍🚀', '🤑', '🤩'];
+        clients.push({
+          id: nextClientId++,
+          slotIndex,
+          x: -50,
+          y: CLIENT_SLOTS[slotIndex].y,
+          targetX: CLIENT_SLOTS[slotIndex].x,
+          targetY: CLIENT_SLOTS[slotIndex].y,
+          avatar: emojis[Math.floor(Math.random() * emojis.length)],
+          order: template,
+          patience: template.patience,
+          maxPatience: template.patience,
+          claimed: false // whether player or AI bot picked up this ticket
+        });
+        AudioFX.pop();
+      }
+
+      function completeDelivery(client, x, y) {
+        const adsMult = UPGRADES_CONFIG.ads.levels[state.upgrades.ads].bonusMult;
+        state.combo = Math.min(state.combo + 1, 8);
+        state.comboTimer = 9;
+        const comboBonus = 1 + (state.combo - 1) * 0.15;
+
+        const earnedCash = Math.round(client.order.baseCash * adsMult * comboBonus);
+        const earnedFollowers = Math.round(client.order.baseFollowers * adsMult * comboBonus);
+
+        state.cash += earnedCash;
+        state.followers += earnedFollowers;
+        state.delivered += 1;
+
+        AudioFX.cash(state.combo);
+        spawnFloater(x, y - 34, `+$${earnedCash}`, '#34d399', 26);
+        spawnFloater(x, y - 60, `+${formatFollowers(earnedFollowers)} 👥`, '#22d3ee', 18);
+        if (state.combo >= 3) {
+          spawnConfetti(x, y);
+          spawnFloater(x, y - 88, `${state.combo}x COMBO!`, '#fbbf24', 22);
+        } else {
+          spawnParticles(x, y, '#34d399', 14, 150);
+        }
+
+        // Remove client
+        clients = clients.filter((c) => c.id !== client.id);
+        updateHUD();
+      }
+
+      function isNearStation(ent, st, pad = 42) {
+        return (
+          ent.x > st.x - st.w / 2 - pad &&
+          ent.x < st.x + st.w / 2 + pad &&
+          ent.y > st.y - st.h / 2 - pad &&
+          ent.y < st.y + st.h / 2 + pad
+        );
+      }
+
+      // ============================================================
+      // 8. AI EDITOR BOT LOGIC
+      // ============================================================
+      function updateAIBot(dt) {
+        if (!aiBot.active) return;
+
+        let tx = 650;
+        let ty = 260;
+
+        if (!aiBot.carrying) {
+          // Pick up an unclaimed client order
+          const waiting = clients.find((c) => !c.claimed && c.x > 60);
+          if (waiting) {
+            tx = CLIENT_SLOTS[waiting.slotIndex].x + 95;
+            ty = CLIENT_SLOTS[waiting.slotIndex].y;
+            const dist = Math.hypot(tx - aiBot.x, ty - aiBot.y);
+            if (dist < 22) {
+              waiting.claimed = true;
+              aiBot.carrying = {
+                clientId: waiting.id,
+                order: waiting.order,
+                stepIndex: 0,
+                ready: false
+              };
+              AudioFX.pop();
+            }
+          }
+        } else if (!aiBot.carrying.ready) {
+          const neededStep = aiBot.carrying.order.steps[aiBot.carrying.stepIndex];
+          const st = STATIONS.find((s) => s.step === neededStep);
+          if (st) {
+            tx = st.id === 'macbook' ? st.x - st.w / 2 - 22 : st.x;
+            ty = st.id === 'camera' ? st.y + st.h / 2 + 22 : st.id === 'ads' ? st.y - st.h / 2 - 22 : st.y;
+            if (Math.hypot(tx - aiBot.x, ty - aiBot.y) < 28) {
+              const duration = getStationProcessTime(neededStep) * 1.15;
+              aiBot.processProgress += dt / duration;
+              if (aiBot.processProgress >= 1) {
+                aiBot.processProgress = 0;
+                aiBot.carrying.stepIndex++;
+                if (aiBot.carrying.stepIndex >= aiBot.carrying.order.steps.length) {
+                  aiBot.carrying.ready = true;
+                }
+                AudioFX.done();
+                spawnParticles(st.x, st.y, st.color, 10, 110);
+              }
+              return;
+            }
+          }
+        } else {
+          // Ready -> Deliver to Inbox
+          const targetClient = clients.find((c) => c.id === aiBot.carrying.clientId);
+          if (!targetClient) {
+            aiBot.carrying = null;
+            return;
+          }
+          tx = CLIENT_SLOTS[targetClient.slotIndex].x + 95;
+          ty = CLIENT_SLOTS[targetClient.slotIndex].y;
+          if (Math.hypot(tx - aiBot.x, ty - aiBot.y) < 26) {
+            completeDelivery(targetClient, aiBot.x, aiBot.y);
+            aiBot.carrying = null;
+          }
+        }
+
+        // Move smoothly
+        const dx = tx - aiBot.x;
+        const dy = ty - aiBot.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 4) {
+          const botSpeed = 240;
+          aiBot.x += (dx / dist) * Math.min(dist, botSpeed * dt);
+          aiBot.y += (dy / dist) * Math.min(dist, botSpeed * dt);
+          aiBot.bobPhase += dt * 11;
+        }
+      }
+
+      // ============================================================
+      // 9. MAIN UPDATE LOOP
+      // ============================================================
+      function update(dt) {
+        state.totalTime += dt;
+        if (!state.running || state.gameOver) return;
+
+        // Timer
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) {
+          endGame('Shift Complete!', 'Great Hustle! 🎬');
+          return;
+        }
+
+        // Combo decay
+        if (state.combo > 0) {
+          state.comboTimer -= dt;
+          if (state.comboTimer <= 0) {
+            state.combo = 0;
+          }
+        }
+
+        // Client Spawner
+        state.spawnTimer -= dt;
+        if (state.spawnTimer <= 0) {
+          spawnClient();
+          const pace = state.timeLeft < 40 ? 3.2 : state.timeLeft < 80 ? 4.4 : 5.4;
+          state.spawnTimer = pace + Math.random() * 1.2;
+        }
+
+        // Update Clients
+        for (let i = clients.length - 1; i >= 0; i--) {
+          const c = clients[i];
+          c.x += (c.targetX - c.x) * Math.min(1, dt * 7);
+          c.patience -= dt;
+          if (c.patience <= 0) {
+            // Client leaves angrily
+            AudioFX.angry();
+            spawnFloater(c.x, c.y - 20, 'ANGRY! -1 ❤️', '#fb7185', 22);
+            spawnParticles(c.x, c.y, '#fb7185', 14, 130);
+            if (player.carrying && player.carrying.clientId === c.id) player.carrying = null;
+            if (aiBot.carrying && aiBot.carrying.clientId === c.id) aiBot.carrying = null;
+            clients.splice(i, 1);
+            state.combo = 0;
+            state.hearts -= 1;
+            if (state.hearts <= 0) {
+              endGame('Burnout!', 'Too Many Missed Deadlines 😅');
+              return;
+            }
+          }
+        }
+
+        // Player Movement (Keyboard or Tap-to-Walk)
+        const moveSpeed = UPGRADES_CONFIG.speed.levels[state.upgrades.speed].moveSpeed;
+        let vx = 0, vy = 0;
+        if (keys['w'] || keys['arrowup']) vy -= 1;
+        if (keys['s'] || keys['arrowdown']) vy += 1;
+        if (keys['a'] || keys['arrowleft']) vx -= 1;
+        if (keys['d'] || keys['arrowright']) vx += 1;
+
+        if (vx !== 0 || vy !== 0) {
+          const len = Math.hypot(vx, vy);
+          player.x += (vx / len) * moveSpeed * dt;
+          player.y += (vy / len) * moveSpeed * dt;
+          if (vx !== 0) player.facing = vx > 0 ? 1 : -1;
+          player.bobPhase += dt * 13;
+        } else if (player.targetX !== null && player.targetY !== null) {
+          const dx = player.targetX - player.x;
+          const dy = player.targetY - player.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 6) {
+            const step = Math.min(dist, moveSpeed * dt);
+            player.x += (dx / dist) * step;
+            player.y += (dy / dist) * step;
+            if (Math.abs(dx) > 2) player.facing = dx > 0 ? 1 : -1;
+            player.bobPhase += dt * 13;
+          } else {
+            player.targetX = null;
+            player.targetY = null;
+          }
+        }
+
+        // Clamp inside studio walls
+        player.x = Math.max(55, Math.min(WORLD_W - 55, player.x));
+        player.y = Math.max(55, Math.min(WORLD_H - 55, player.y));
+
+        // Player Station Interactions
+        const inbox = STATIONS[0];
+        if (isNearStation(player, inbox, 38)) {
+          if (player.carrying && player.carrying.ready) {
+            const targetClient = clients.find((c) => c.id === player.carrying.clientId);
+            if (targetClient) {
+              completeDelivery(targetClient, player.x, player.y);
+            }
+            player.carrying = null;
+            player.processProgress = 0;
+          } else if (!player.carrying) {
+            // Grab earliest unclaimed waiting client
+            const nextClient = clients.find((c) => !c.claimed && c.x > 60);
+            if (nextClient) {
+              nextClient.claimed = true;
+              player.carrying = {
+                clientId: nextClient.id,
+                order: nextClient.order,
+                stepIndex: 0,
+                ready: false
+              };
+              AudioFX.pop();
+              spawnParticles(player.x, player.y - 10, nextClient.order.color, 8, 95);
+            }
+          }
+        }
+
+        // Processing station interaction
+        if (player.carrying && !player.carrying.ready) {
+          const neededStep = player.carrying.order.steps[player.carrying.stepIndex];
+          const st = STATIONS.find((s) => s.step === neededStep);
+          if (st && isNearStation(player, st, 48)) {
+            const duration = getStationProcessTime(neededStep);
+            player.processProgress += dt / duration;
+            player.activeStationId = st.id;
+            if (player.processProgress >= 1) {
+              player.processProgress = 0;
+              player.activeStationId = null;
+              player.carrying.stepIndex += 1;
+              if (player.carrying.stepIndex >= player.carrying.order.steps.length) {
+                player.carrying.ready = true;
+              }
+              AudioFX.done();
+              spawnParticles(st.x, st.y, st.color, 14, 130);
+              spawnFloater(st.x, st.y - 46, player.carrying.ready ? 'READY! 📥' : 'NEXT STEP!', '#fff', 18);
+            }
+          } else {
+            player.processProgress = Math.max(0, player.processProgress - dt * 1.5);
+            player.activeStationId = null;
+          }
+        } else {
+          player.processProgress = 0;
+          player.activeStationId = null;
+        }
+
+        // Update AI Bot
+        updateAIBot(dt);
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.gravity) p.vy += p.gravity * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Update floaters
+        for (let i = floaters.length - 1; i >= 0; i--) {
+          const f = floaters[i];
+          f.y -= 42 * dt;
+          f.life -= dt;
+          if (f.life <= 0) floaters.splice(i, 1);
+        }
+
+        updateHUD();
+      }
+
+      // ============================================================
+      // 10. RENDERING (Chunky 2D Cartoon Studio Aesthetic)
+      // ============================================================
+      function drawRoundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawStudioFloor() {
+        // Outer studio shell
+        drawRoundedRect(20, 20, WORLD_W - 40, WORLD_H - 40, 36);
+        ctx.fillStyle = '#3b2f2f';
+        ctx.fill();
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = '#1e1629';
+        ctx.stroke();
+
+        // Warm wood floor planks
+        ctx.save();
+        drawRoundedRect(32, 32, WORLD_W - 64, WORLD_H - 64, 28);
+        ctx.clip();
+
+        ctx.fillStyle = '#d9a773';
+        ctx.fillRect(32, 32, WORLD_W - 64, WORLD_H - 64);
+
+        const plankH = 44;
+        for (let y = 32; y < WORLD_H; y += plankH) {
+          ctx.fillStyle = Math.floor(y / plankH) % 2 === 0 ? '#d29e68' : '#c9935c';
+          ctx.fillRect(32, y, WORLD_W - 64, plankH - 2);
+          ctx.fillStyle = 'rgba(110, 62, 24, 0.14)';
+          ctx.fillRect(32, y + plankH - 2, WORLD_W - 64, 2);
+        }
+
+        // Neon studio carpet center accent
+        drawRoundedRect(290, 200, 420, 200, 28);
+        ctx.fillStyle = 'rgba(30, 22, 48, 0.16)';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(232, 121, 249, 0.35)';
+        ctx.stroke();
+
+        // Subtle watermark text on studio rug
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+        ctx.font = 'bold 26px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('SAKADA STUDIO', 500, 300);
+
+        ctx.restore();
+      }
+
+      function drawStation(st) {
+        const isNeeded =
+          (player.carrying && !player.carrying.ready && player.carrying.order.steps[player.carrying.stepIndex] === st.step) ||
+          (player.carrying && player.carrying.ready && st.id === 'inbox');
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        drawRoundedRect(st.x - st.w / 2 + 4, st.y - st.h / 2 + 8, st.w, st.h, 22);
+        ctx.fill();
+
+        // Pulsing ring when player needs to visit this station
+        if (isNeeded) {
+          const pulse = 0.5 + 0.5 * Math.sin(state.totalTime * 8);
+          ctx.strokeStyle = st.color;
+          ctx.lineWidth = 6 + pulse * 4;
+          drawRoundedRect(st.x - st.w / 2 - 8, st.y - st.h / 2 - 8, st.w + 16, st.h + 16, 26);
+          ctx.stroke();
+        }
+
+        // Station base desk
+        ctx.fillStyle = '#251e38';
+        drawRoundedRect(st.x - st.w / 2, st.y - st.h / 2, st.w, st.h, 22);
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = st.color;
+        ctx.stroke();
+
+        // Inner top accent
+        ctx.fillStyle = st.accent;
+        drawRoundedRect(st.x - st.w / 2 + 8, st.y - st.h / 2 + 8, st.w - 16, st.h - 22, 16);
+        ctx.fill();
+
+        // Label & Icon (skip center icon on Inbox so clients are clear)
+        if (st.id !== 'inbox') {
+          ctx.font = '40px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(st.icon, st.x, st.y - 10);
+
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 14px Fredoka, sans-serif';
+          ctx.fillText(st.name, st.x, st.y + 30);
+
+          // Level badge
+          let lvl = 1;
+          if (st.id === 'camera') lvl = state.upgrades.camera + 1;
+          if (st.id === 'macbook') lvl = state.upgrades.macbook + 1;
+          if (st.id === 'ads') lvl = state.upgrades.ads + 1;
+
+          ctx.fillStyle = st.color;
+          drawRoundedRect(st.x + st.w / 2 - 44, st.y - st.h / 2 - 10, 42, 22, 10);
+          ctx.fill();
+          ctx.fillStyle = '#111';
+          ctx.font = 'bold 12px Fredoka, sans-serif';
+          ctx.fillText(`Lv.${lvl}`, st.x + st.w / 2 - 23, st.y - st.h / 2 + 1);
+        } else {
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 14px Fredoka, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('CLIENT INBOX', st.x, st.y - st.h / 2 + 24);
+        }
+      }
+
+      function drawClients() {
+        clients.forEach((c) => {
+          const pct = Math.max(0, c.patience / c.maxPatience);
+          // Card background
+          drawRoundedRect(c.x - 58, c.y - 34, 116, 68, 16);
+          ctx.fillStyle = c.claimed ? 'rgba(52, 211, 153, 0.25)' : '#1e192e';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = pct < 0.3 ? '#fb7185' : c.order.color;
+          ctx.stroke();
+
+          // Avatar
+          ctx.font = '26px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(c.avatar, c.x - 50, c.y - 4);
+
+          // Order icon & short name
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 12px Fredoka, sans-serif';
+          ctx.fillText(`${c.order.icon} ${c.order.shortLabel}`, c.x - 16, c.y - 12);
+
+          // Cash reward hint
+          ctx.fillStyle = '#34d399';
+          ctx.font = 'bold 12px Fredoka, sans-serif';
+          ctx.fillText(`$${c.order.baseCash}`, c.x - 16, c.y + 5);
+
+          // Patience bar
+          const bx = c.x - 48, by = c.y + 20, bw = 96, bh = 8;
+          ctx.fillStyle = '#0f172a';
+          drawRoundedRect(bx, by, bw, bh, 4);
+          ctx.fill();
+          ctx.fillStyle = pct > 0.5 ? '#34d399' : pct > 0.25 ? '#fbbf24' : '#fb7185';
+          drawRoundedRect(bx, by, bw * pct, bh, 4);
+          ctx.fill();
+        });
+      }
+
+      function drawAvatar(ent, color, emoji, label, progress) {
+        const bob = Math.sin(ent.bobPhase) * 3;
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(ent.x, ent.y + 20, ent.r * 0.9, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body circle
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(ent.x, ent.y + bob, ent.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        // Face emoji
+        ctx.font = `${Math.floor(ent.r * 1.1)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(emoji, ent.x, ent.y + bob + 1);
+
+        // Name pill
+        ctx.fillStyle = 'rgba(0,0,0,0.65)';
+        drawRoundedRect(ent.x - 28, ent.y + ent.r + 4, 56, 16, 8);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 10px Fredoka, sans-serif';
+        ctx.fillText(label, ent.x, ent.y + ent.r + 12);
+
+        // Carried item bubble above head
+        if (ent.carrying) {
+          const ready = ent.carrying.ready;
+          const stepIcon = ready
+            ? '✅'
+            : ent.carrying.order.steps[ent.carrying.stepIndex] === 'film'
+            ? '🎥'
+            : ent.carrying.order.steps[ent.carrying.stepIndex] === 'edit'
+            ? '💻'
+            : '📈';
+
+          ctx.fillStyle = ready ? '#34d399' : '#1e192e';
+          ctx.beginPath();
+          ctx.arc(ent.x, ent.y - ent.r - 22 + bob, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = ready ? '#fff' : ent.carrying.order.color;
+          ctx.stroke();
+
+          ctx.font = '19px sans-serif';
+          ctx.fillText(stepIcon, ent.x, ent.y - ent.r - 21 + bob);
+        }
+
+        // Circular processing ring
+        if (progress > 0) {
+          ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.arc(ent.x, ent.y - ent.r - 22 + bob, 24, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(ent.x, ent.y - ent.r - 22 + bob, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+          ctx.stroke();
+        }
+      }
+
+      function render() {
+        const rect = container.getBoundingClientRect();
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        ctx.save();
+        ctx.translate(offsetX, offsetY);
+        ctx.scale(scale, scale);
+
+        drawStudioFloor();
+
+        // Subtle tap-to-move target marker
+        if (player.targetX !== null && player.targetY !== null) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(player.targetX, player.targetY, 14 + Math.sin(state.totalTime * 10) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        STATIONS.forEach(drawStation);
+        drawClients();
+
+        // AI Bot
+        if (aiBot.active) {
+          drawAvatar(aiBot, '#10b981', '🤖', 'AI BOT', aiBot.processProgress);
+        }
+
+        // Player
+        drawAvatar(player, '#6366f1', '😎', 'SAKADA', player.processProgress);
+
+        // Particles
+        particles.forEach((p) => {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Floating text
+        floaters.forEach((f) => {
+          ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+          ctx.font = `900 ${f.size}px Fredoka, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+          ctx.strokeText(f.text, f.x, f.y);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x, f.y);
+        });
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 11. GAME LIFECYCLE
+      // ============================================================
+      function resetGame() {
+        state.running = true;
+        state.gameOver = false;
+        state.cash = 0;
+        state.followers = 0;
+        state.hearts = 3;
+        state.combo = 0;
+        state.comboTimer = 0;
+        state.delivered = 0;
+        state.timeLeft = SHIFT_DURATION;
+        state.spawnTimer = 1.2;
+        state.upgrades = { camera: 0, macbook: 0, ads: 0, editor: 0, speed: 0 };
+
+        clients = [];
+        particles = [];
+        floaters = [];
+
+        player.x = 420;
+        player.y = 300;
+        player.targetX = null;
+        player.targetY = null;
+        player.carrying = null;
+        player.processProgress = 0;
+
+        aiBot.active = false;
+        aiBot.carrying = null;
+        aiBot.processProgress = 0;
+
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('gameover-screen').classList.add('hidden');
+
+        // Immediately spawn 1st client so action starts instantly!
+        spawnClient();
+        updateHUD();
+      }
+
+      function endGame(badge, title) {
+        state.running = false;
+        state.gameOver = true;
+
+        if (state.cash > state.highScore.cash) {
+          state.highScore.cash = state.cash;
+          state.highScore.followers = Math.max(state.highScore.followers, state.followers);
+          try {
+            localStorage.setItem('sakada_studio_rush_best', JSON.stringify(state.highScore));
+          } catch (e) {}
+        }
+
+        document.getElementById('go-badge').textContent = badge;
+        document.getElementById('go-title').textContent = title;
+        document.getElementById('go-cash').textContent = `$${state.cash}`;
+        document.getElementById('go-followers').textContent = formatFollowers(state.followers);
+        document.getElementById('go-delivered').textContent = state.delivered;
+        document.getElementById('go-best').textContent = `$${state.highScore.cash}`;
+        document.getElementById('gameover-screen').classList.remove('hidden');
+      }
+
+      document.getElementById('btn-play').addEventListener('click', () => {
+        AudioFX.init();
+        AudioFX.upgrade();
+        resetGame();
+      });
+      document.getElementById('btn-restart').addEventListener('click', () => {
+        AudioFX.init();
+        AudioFX.pop();
+        resetGame();
+      });
+
+      // Show best score on start screen if available
+      if (state.highScore.cash > 0) {
+        const hs = document.getElementById('start-highscore');
+        hs.textContent = `Best Run: $${state.highScore.cash} • ${formatFollowers(state.highScore.followers)} Followers`;
+        hs.classList.remove('hidden');
+      }
+
+      // Main 60fps loop
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      window.onload = function () {
+        resizeCanvas();
+        updateHUD();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>

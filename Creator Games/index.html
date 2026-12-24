@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#110e1c" />
+  <title>Sakada Studio Rush</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Phone / Portrait Stage Container -->
+    <div id="game-frame">
+
+      <!-- TOP COMPACT HUD -->
+      <header id="hud-top">
+        <div class="hud-row">
+          <div class="hud-pill cash-pill">
+            <span class="hud-icon" aria-hidden="true">💵</span>
+            <div class="hud-metric">
+              <span class="hud-label">CASH</span>
+              <span id="hud-cash" class="hud-val">$0</span>
+            </div>
+          </div>
+
+          <div class="hud-pill followers-pill">
+            <div class="followers-head">
+              <span class="hud-label">FOLLOWERS</span>
+              <span id="hud-followers-text" class="followers-num">0 / 100K</span>
+            </div>
+            <div class="followers-track">
+              <div id="hud-followers-bar" class="followers-fill"></div>
+            </div>
+          </div>
+
+          <div class="hud-pill timer-pill">
+            <span id="hud-timer" class="timer-val">02:00</span>
+          </div>
+        </div>
+
+        <div class="hud-subrow">
+          <div class="hud-left-cluster">
+            <div id="hud-hearts" class="hearts-pill" aria-label="Reputation Hearts">
+              <span>❤️</span><span>❤️</span><span>❤️</span>
+            </div>
+            <div id="hud-combo-wrap" class="combo-pill">
+              <span>🔥</span>
+              <span id="hud-combo">x1</span>
+            </div>
+          </div>
+
+          <div class="hud-controls">
+            <button id="btn-bgm" class="icon-btn" title="Toggle Music" aria-label="Toggle Music">🎵</button>
+            <button id="btn-sfx" class="icon-btn" title="Toggle Sound Effects" aria-label="Toggle Sound Effects">🔊</button>
+            <button id="btn-pause" class="icon-btn" title="Pause Game" aria-label="Pause Game">⏸️</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN CANVAS STAGE -->
+      <main id="canvas-stage">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- LIVE CHAOS EVENT BANNER -->
+        <div id="event-banner" class="event-banner hidden" role="status" aria-live="polite">
+          <span id="event-banner-icon" class="event-banner-icon">🔥</span>
+          <div class="event-banner-text">
+            <div id="event-banner-title" class="event-banner-title">VIRAL ALGORITHM 2X!</div>
+            <div id="event-banner-sub" class="event-banner-sub">Double Cash &amp; Followers!</div>
+          </div>
+          <span id="event-banner-timer" class="event-banner-timer">12s</span>
+        </div>
+
+        <!-- FLOATING COFFEE DASH BUTTON (Thumb-friendly bottom-right) -->
+        <button id="btn-dash" class="dash-fab ready" title="Coffee Dash (Space)">
+          <svg class="dash-ring" viewBox="0 0 64 64">
+            <circle class="dash-ring-bg" cx="32" cy="32" r="28"></circle>
+            <circle id="dash-ring-fill" class="dash-ring-fill" cx="32" cy="32" r="28"></circle>
+          </svg>
+          <span class="dash-icon">☕</span>
+          <span id="dash-label" class="dash-label">DASH</span>
+        </button>
+
+        <!-- START OVERLAY -->
+        <section id="start-screen" class="overlay-backdrop">
+          <div class="modal-card start-card">
+            <div class="studio-badge">SOLO CREATOR ARCADE • 9:16 EDITION</div>
+            <h1 class="game-title">SAKADA<br /><span>STUDIO RUSH</span></h1>
+            <p class="game-subtitle">
+              Tap clients, film at the Camera, <strong>drop clips on the MacBook to auto-render</strong> while you hustle, smash trolls &amp; hit <strong>100K Followers</strong>!
+            </p>
+
+            <div class="loop-strip">
+              <div class="loop-chip">
+                <div class="loop-dot amber">1</div>
+                <div class="loop-name">Film</div>
+                <div class="loop-hint">Hands-on</div>
+              </div>
+              <div class="loop-arrow">→</div>
+              <div class="loop-chip">
+                <div class="loop-dot cyan">2</div>
+                <div class="loop-name">Edit</div>
+                <div class="loop-hint">Auto-render!</div>
+              </div>
+              <div class="loop-arrow">→</div>
+              <div class="loop-chip">
+                <div class="loop-dot magenta">3</div>
+                <div class="loop-name">Boost</div>
+                <div class="loop-hint">2x Reach</div>
+              </div>
+            </div>
+
+            <div class="creator-name-row">
+              <label for="player-tag-input">CREATOR TAG</label>
+              <input id="player-tag-input" type="text" maxlength="12" value="SAKADA" autocomplete="off" spellcheck="false" />
+            </div>
+
+            <div id="start-best-pill" class="best-pill hidden">
+              🏆 Best: $0 • 0 Followers (Rank C)
+            </div>
+
+            <div class="start-actions">
+              <button id="btn-play" class="arcade-btn primary-btn">PLAY SHIFT ▶</button>
+              <button id="btn-open-lb" class="arcade-btn secondary-btn">🏆 TOP 5 RUNS</button>
+            </div>
+
+            <p class="controls-footnote">
+              Tap clients, stations &amp; trolls • Desktop: WASD/Arrows + Space Dash + 1–5 Upgrades
+            </p>
+          </div>
+        </section>
+
+        <!-- PAUSE OVERLAY -->
+        <section id="pause-screen" class="overlay-backdrop hidden">
+          <div class="modal-card compact-card">
+            <div class="studio-badge">PAUSED</div>
+            <h2 class="modal-title">Studio Break ☕</h2>
+            <p class="modal-sub">Your timeline is safely saved while paused.</p>
+            <div class="stack-actions">
+              <button id="btn-resume" class="arcade-btn primary-btn">RESUME ▶</button>
+              <button id="btn-restart-from-pause" class="arcade-btn secondary-btn">RESTART SHIFT ↻</button>
+              <button id="btn-quit-to-title" class="arcade-btn ghost-btn">TITLE SCREEN</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- LEADERBOARD MODAL -->
+        <section id="leaderboard-screen" class="overlay-backdrop hidden">
+          <div class="modal-card lb-card">
+            <div class="studio-badge">LOCAL HALL OF FAME</div>
+            <h2 class="modal-title">🏆 Top 5 Studio Runs</h2>
+            <div id="leaderboard-list" class="lb-list"></div>
+            <div class="stack-actions">
+              <button id="btn-close-lb" class="arcade-btn primary-btn">BACK</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- GAME OVER / SHAREABLE SCORE CARD OVERLAY -->
+        <section id="gameover-screen" class="overlay-backdrop hidden">
+          <div class="modal-card summary-card">
+            <div class="summary-header">
+              <div>
+                <div id="go-badge" class="studio-badge">SHIFT COMPLETE</div>
+                <h2 id="go-title" class="modal-title">Studio Wrap!</h2>
+              </div>
+              <div id="go-rank-badge" class="rank-stamp rank-s">S</div>
+            </div>
+
+            <div id="go-milestone-pill" class="milestone-pill hidden">
+              🏆 100K PLAY BUTTON UNLOCKED!
+            </div>
+
+            <div class="summary-grid">
+              <div class="stat-box emerald">
+                <span class="stat-label">CASH EARNED</span>
+                <span id="go-cash" class="stat-value">$0</span>
+              </div>
+              <div class="stat-box cyan">
+                <span class="stat-label">FOLLOWERS</span>
+                <span id="go-followers" class="stat-value">0</span>
+              </div>
+              <div class="stat-box amber">
+                <span class="stat-label">SHIPPED</span>
+                <span id="go-delivered" class="stat-value">0</span>
+              </div>
+              <div class="stat-box magenta">
+                <span class="stat-label">MAX COMBO</span>
+                <span id="go-combo" class="stat-value">x1</span>
+              </div>
+            </div>
+
+            <div id="go-gear-line" class="gear-summary">
+              🎥 Osmo Pocket • 💻 MacBook M1 • 📈 Manual Ads
+            </div>
+
+            <div id="go-new-record" class="record-banner hidden">✨ NEW PERSONAL RECORD SAVED!</div>
+
+            <!-- Shareable Story Card Preview Button & Export -->
+            <div class="share-actions">
+              <button id="btn-share-card" class="arcade-btn share-btn">📸 SHARE 9:16 STORY CARD</button>
+              <button id="btn-download-card" class="arcade-btn download-btn" title="Download PNG">⬇ PNG</button>
+            </div>
+
+            <div class="summary-footer-actions">
+              <button id="btn-restart" class="arcade-btn primary-btn">PLAY AGAIN ↻</button>
+              <button id="btn-go-lb" class="arcade-btn secondary-btn">🏆 TOP 5</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- STORY CARD PREVIEW MODAL -->
+        <section id="share-preview-screen" class="overlay-backdrop hidden">
+          <div class="modal-card preview-card">
+            <div class="studio-badge">READY FOR IG STORY / TIKTOK</div>
+            <div class="preview-img-wrap">
+              <img id="share-card-img" alt="Sakada Studio Rush 9:16 Story Card" />
+            </div>
+            <div class="share-actions">
+              <button id="btn-native-share" class="arcade-btn share-btn">📤 SHARE</button>
+              <button id="btn-preview-download" class="arcade-btn primary-btn">⬇ SAVE PNG</button>
+            </div>
+            <button id="btn-close-preview" class="arcade-btn ghost-btn">CLOSE</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- BOTTOM THUMB-FRIENDLY UPGRADE DOCK -->
+      <footer id="upgrade-dock">
+        <div class="dock-grid">
+          <button data-upgrade="camera" class="upg-btn amber" title="Shortcut: 1">
+            <div class="upg-top">
+              <span class="upg-ico">🎥</span>
+              <span id="upg-camera-lvl" class="upg-lvl">Lv.1</span>
+            </div>
+            <div id="upg-camera-name" class="upg-name">Osmo Pocket</div>
+            <div id="upg-camera-cost" class="upg-cost">$120</div>
+          </button>
+
+          <button data-upgrade="macbook" class="upg-btn cyan" title="Shortcut: 2">
+            <div class="upg-top">
+              <span class="upg-ico">💻</span>
+              <span id="upg-macbook-lvl" class="upg-lvl">Lv.1</span>
+            </div>
+            <div id="upg-macbook-name" class="upg-name">MacBook M1</div>
+            <div id="upg-macbook-cost" class="upg-cost">$150</div>
+          </button>
+
+          <button data-upgrade="ads" class="upg-btn magenta" title="Shortcut: 3">
+            <div class="upg-top">
+              <span class="upg-ico">📈</span>
+              <span id="upg-ads-lvl" class="upg-lvl">Lv.1</span>
+            </div>
+            <div id="upg-ads-name" class="upg-name">Manual Ads</div>
+            <div id="upg-ads-cost" class="upg-cost">$200</div>
+          </button>
+
+          <button data-upgrade="editor" class="upg-btn emerald" title="Shortcut: 4">
+            <div class="upg-top">
+              <span class="upg-ico">🤖</span>
+              <span id="upg-editor-lvl" class="upg-lvl">0/2</span>
+            </div>
+            <div id="upg-editor-name" class="upg-name">AI Bot</div>
+            <div id="upg-editor-cost" class="upg-cost">$320</div>
+          </button>
+
+          <button data-upgrade="speed" class="upg-btn violet" title="Shortcut: 5">
+            <div class="upg-top">
+              <span class="upg-ico">👟</span>
+              <span id="upg-speed-lvl" class="upg-lvl">Lv.1</span>
+            </div>
+            <div id="upg-speed-name" class="upg-name">Sneakers</div>
+            <div id="upg-speed-cost" class="upg-cost">$100</div>
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
